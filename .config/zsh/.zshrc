@@ -61,15 +61,24 @@ case ${TERM} in
 esac
 
 ### Run git fetch when cd'ing into a git repo
-chpwd () {
-  set -- "$(git rev-parse --show-toplevel 2>/dev/null)"
-  # If cd'ing into a git working copy and not within the same working copy
-  if [ -n "$1" ] && [ "$1" != "$vc_root" ]; then
-    vc_root="$1"
-    git fetch
-  fi
+#chpwd () {
+#  set -- "$(git rev-parse --show-toplevel 2>/dev/null)"
+#  # If cd'ing into a git working copy and not within the same working copy
+#  if [ -n "$1" ] && [ "$1" != "$vc_root" ]; then
+#    vc_root="$1"
+#    git fetch
+#  fi
+#}
+#chpwd
+#f() {
+#    nvim $(fzf --preview 'bat --style=numbers --color=always {}')
+#}
+f() {
+    local file
+    file=$(fzf --preview 'bat --style=numbers --color=always {}') || return
+    nvim "$file"
+    cd "$(dirname "$file")"
 }
-chpwd
 
 ### Function extract for common file formats ###
 SAVEIFS=$IFS
