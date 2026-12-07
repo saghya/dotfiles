@@ -1,82 +1,44 @@
-local fn = vim.fn
+vim.api.nvim_create_autocmd("PackChanged", {
+    callback = function(event)
+        local plugin = event.data
+        if plugin.kind == "delete" then
+            return
+        end
 
--- Automatically install packer
-local install_path = fn.stdpath "data" .. "/site/pack/packer/start/packer.nvim"
-if fn.empty(fn.glob(install_path)) > 0 then
-    PACKER_BOOTSTRAP = fn.system {
-        "git",
-        "clone",
-        "--depth",
-        "1",
-        "https://github.com/wbthomason/packer.nvim",
-        install_path,
-    }
-    print "Installing packer close and reopen Neovim..."
-    vim.cmd [[packadd packer.nvim]]
-end
+        if plugin.spec.name == "LuaSnip" then
+            local result = vim.system({ "make", "install_jsregexp" }, { cwd = plugin.path, text = true }):wait()
+            if result.code ~= 0 then
+                vim.notify("LuaSnip jsregexp build failed: " .. (result.stderr or ""), vim.log.levels.WARN)
+            end
+        elseif plugin.spec.name == "nvim-treesitter" and plugin.kind == "update" then
+            if not plugin.active then
+                vim.cmd.packadd("nvim-treesitter")
+            end
+            vim.cmd.TSUpdate()
+        end
+    end,
+})
 
--- Autocommand that reloads neovim whenever you save the plugins.lua file
-vim.cmd [[
-    augroup packer_user_config
-        autocmd!
-        autocmd BufWritePost plugins.lua source <afile> | PackerSync
-    augroup end
-]]
+vim.pack.add({
+    "https://github.com/windwp/nvim-autopairs.git",
+    "https://github.com/NvChad/nvim-colorizer.lua.git",
+    { src = "https://github.com/catppuccin/nvim.git", name = "catppuccin" },
+    "https://github.com/hrsh7th/nvim-cmp.git",
+    "https://github.com/hrsh7th/cmp-path.git",
+    "https://github.com/saadparwaiz1/cmp_luasnip.git",
+    "https://github.com/hrsh7th/cmp-nvim-lsp.git",
+    "https://github.com/hrsh7th/cmp-buffer.git",
+    "https://github.com/L3MON4D3/LuaSnip.git",
+    "https://github.com/neovim/nvim-lspconfig.git",
+    "https://github.com/rhysd/vim-clang-format.git",
+    { src = "https://github.com/nvim-treesitter/nvim-treesitter.git", version = "main" },
+})
 
--- Use a protected call so we don't error out on first use
-local status_ok, packer = pcall(require, "packer")
-if not status_ok then
-    return
-end
-
--- Have packer use a popup window
-packer.init {
-    display = {
-        open_fn = function()
-        return require("packer.util").float { border = "rounded" }
-        end,
-    },
-}
-
--- Install plugins here
-return packer.startup(function(use)
-    use "wbthomason/packer.nvim"    -- Have packer manage itself
-    use "windwp/nvim-autopairs"     -- Autopairs, integrates with both cmp and treesitter
-    use "lewis6991/impatient.nvim"
-    use "NvChad/nvim-colorizer.lua"
-
-    -- Colorschemes
-    use { "catppuccin/nvim", as = "catppuccin" }
-
-    -- cmp plugins
-    use "hrsh7th/nvim-cmp"          -- The completion plugin
-    use "hrsh7th/cmp-path"          -- path completions
-    use "saadparwaiz1/cmp_luasnip"  -- snippet completions
-    use "hrsh7th/cmp-nvim-lsp"
-    use "hrsh7th/cmp-buffer"
-    
-    -- snippets
-    use {
-      "L3MON4D3/LuaSnip",           -- snippet engine
-      run = "make install_jsregexp",
-    }
-
-    -- LSP
-    use "neovim/nvim-lspconfig"     -- enable LSP
-
-    -- formatter
-    use "rhysd/vim-clang-format"
-
-    -- Treesitter
-    use {
-        "nvim-treesitter/nvim-treesitter",
-        run = ":TSUpdate",
-    }
-
-    -- Automatically set up your configuration after cloning packer.nvim
-    -- Put this at the end after all plugins
-    if PACKER_BOOTSTRAP then
-        require("packer").sync()
-    end
-end)
-
+vim.api.nvim_create_autocmd("BufWritePost", {
+    group = vim.api.nvim_create_augroup("UserPluginUpdates", { clear = true }),
+    pattern = vim.fn.stdpath("config") .. "/lua/user/plugins.lua",
+    desc = "Review plugin updates after saving the plugin list",
+    callback = function()
+        vim.pack.update()
+    end,
+})
